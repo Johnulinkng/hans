@@ -1,7 +1,7 @@
 import '@fontsource/archivo-black/latin-400.css';
 import '@fontsource/ibm-plex-mono/latin-400.css';
 import './styles.css';
-import { initMotion } from './motion';
+import { animateProcessPanel, initMotion } from './motion';
 
 const tabList = document.querySelector<HTMLElement>('[data-process-tabs]');
 const steps = Array.from(tabList?.querySelectorAll('button') ?? []);
@@ -9,6 +9,7 @@ const steps = Array.from(tabList?.querySelectorAll('button') ?? []);
 if (tabList && steps.length > 0) {
   tabList.setAttribute('role', 'tablist');
 
+  let currentStep = -1;
   const activate = (index: number, focus = false) => {
     for (const [stepIndex, button] of steps.entries()) {
       const selected = index === stepIndex;
@@ -22,8 +23,10 @@ if (tabList && steps.length > 0) {
         panel.hidden = !selected;
         panel.tabIndex = 0;
         panel.setAttribute('role', 'tabpanel');
+        if (selected && currentStep >= 0 && currentStep !== index) animateProcessPanel(panel);
       }
     }
+    currentStep = index;
     if (focus) steps[index].focus();
   };
 
