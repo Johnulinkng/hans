@@ -1,9 +1,10 @@
 import { gsap } from 'gsap';
 import { ScrollSmoother } from 'gsap/ScrollSmoother';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { SplitText } from 'gsap/SplitText';
+import { initHero } from './hero';
+import { initGuardStory } from './guard-story';
 
-gsap.registerPlugin(ScrollTrigger, ScrollSmoother, SplitText);
+gsap.registerPlugin(ScrollTrigger, ScrollSmoother);
 
 let panelEntrance: gsap.core.Tween | undefined;
 
@@ -80,107 +81,6 @@ function smoothAnchors(smoother: ScrollSmoother, focusControl: { jumping: boolea
     document.removeEventListener('click', onNavigate);
     window.removeEventListener('popstate', onHistory);
     for (const target of addedTabIndex) target.removeAttribute('tabindex');
-  };
-}
-
-function animateHero(desktop: boolean, playEntrance: boolean) {
-  const hero = document.querySelector<HTMLElement>('.hero');
-  if (!hero) return;
-
-  const copy = Array.from(hero.querySelectorAll<HTMLElement>('[data-hero-copy]'));
-  const title = hero.querySelector<HTMLElement>('h1');
-  const portrait = hero.querySelector<HTMLElement>('[data-hero-portrait]');
-  const portraitImage = portrait?.querySelector<HTMLElement>('img');
-  const city = hero.querySelector<HTMLElement>('[data-hero-city]');
-  const cue = hero.querySelector<HTMLElement>('.scroll-cue');
-  const frameMarks = hero.querySelectorAll<HTMLElement>('.portrait-reticle, [data-hero-mark]');
-  const scan = hero.querySelector<HTMLElement>('[data-hero-scan]');
-  let splitTitle: SplitText | undefined;
-
-  if (playEntrance && window.scrollY < 32 && (!location.hash || location.hash === '#top')) {
-    const enter = gsap.timeline({ defaults: { ease: 'power3.out' } });
-    if (title) {
-      // Keep the title readable to screen readers and restore its native kerning after the entrance.
-      splitTitle = SplitText.create(title, { type: 'chars', mask: 'chars' });
-      enter.from(splitTitle.chars, {
-        yPercent: desktop ? 104 : 72,
-        opacity: 0.3,
-        duration: desktop ? 0.9 : 0.6,
-        stagger: desktop ? 0.085 : 0.058,
-        onComplete: () => splitTitle?.revert(),
-      }, 0.1);
-    }
-    const copyPieces = copy.filter(piece => piece !== title);
-    if (copyPieces.length) {
-      enter.from(copyPieces, {
-        y: desktop ? 26 : 13,
-        opacity: 0.55,
-        duration: 0.63,
-        stagger: 0.09,
-      }, 0.13);
-    }
-    if (portrait) {
-      enter.from(portrait, { y: desktop ? 34 : 12, opacity: 0.55, duration: 1.05 }, 0);
-    }
-    if (desktop && portraitImage) {
-      enter.fromTo(portraitImage, { clipPath: 'inset(11% 0% 15% 0%)' }, {
-        clipPath: 'inset(0% 0% 0% 0%)', duration: 0.92, clearProps: 'clipPath',
-      }, 0.04);
-    }
-    if (frameMarks.length) {
-      enter.from(frameMarks, { scale: 0.62, opacity: 0.2, duration: 0.55, stagger: 0.09 }, 0.32);
-    }
-    if (scan && desktop) {
-      enter.fromTo(scan, { yPercent: -18, opacity: 0 }, {
-        yPercent: 0, opacity: 0.68, duration: 0.48, yoyo: true, repeat: 1, clearProps: 'transform',
-      }, 0.2);
-    }
-    if (cue && desktop) enter.from(cue, { y: -8, opacity: 0.52, duration: 0.48 }, 0.64);
-  }
-
-  const cleanups: Array<() => void> = [];
-  if (desktop) {
-    const layers = gsap.timeline({
-      scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: 0.83 },
-      defaults: { ease: 'none' },
-    });
-    const copyContainer = hero.querySelector<HTMLElement>('.hero-copy');
-    if (city) layers.to(city, { yPercent: 11, scale: 1.075 }, 0);
-    if (portrait) layers.to(portrait, { yPercent: -9 }, 0);
-    if (copyContainer) layers.to(copyContainer, { yPercent: -7 }, 0);
-
-    const response = hero.querySelector<HTMLElement>('[data-hero-pointer]') ?? portraitImage;
-    if (response) {
-      gsap.set(response, { scale: 1.035 });
-      const x = gsap.quickTo(response, 'x', { duration: 0.64, ease: 'power3.out' });
-      const y = gsap.quickTo(response, 'y', { duration: 0.64, ease: 'power3.out' });
-      let box: DOMRect | undefined;
-      const reset = () => {
-        box = undefined;
-        x(0);
-        y(0);
-      };
-      const onMove = (event: PointerEvent) => {
-        if (event.pointerType !== 'mouse') return;
-        box ??= hero.getBoundingClientRect();
-        if (!box.width || !box.height) return;
-        x(gsap.utils.clamp(-10, 10, ((event.clientX - box.left) / box.width - 0.5) * 19));
-        y(gsap.utils.clamp(-8, 8, ((event.clientY - box.top) / box.height - 0.5) * 14));
-      };
-      hero.addEventListener('pointermove', onMove, { passive: true });
-      hero.addEventListener('pointerleave', reset);
-      ScrollTrigger.addEventListener('refresh', reset);
-      cleanups.push(() => {
-        hero.removeEventListener('pointermove', onMove);
-        hero.removeEventListener('pointerleave', reset);
-        ScrollTrigger.removeEventListener('refresh', reset);
-      });
-    }
-  }
-
-  return () => {
-    if (splitTitle?.isSplit) splitTitle.revert();
-    cleanups.forEach(cleanup => cleanup());
   };
 }
 
@@ -364,7 +264,6 @@ function attachTilt() {
 export function initMotion() {
   const media = gsap.matchMedia();
   const revealed = new WeakSet<Element>();
-  let entrancePlayed = false;
   media.add({
     animated: '(prefers-reduced-motion: no-preference)',
     reduced: '(prefers-reduced-motion: reduce)',
@@ -384,9 +283,9 @@ export function initMotion() {
     }) : null;
     const removeAnchors = smoother ? smoothAnchors(smoother, focusControl) : null;
 
-    const removeHero = animated ? animateHero(desktop, !entrancePlayed) : null;
+    if (animated) initHero(desktop);
+    const removeGuard = animated ? initGuardStory(desktop) : undefined;
     if (animated) {
-      entrancePlayed = true;
       animateSections(desktop, revealed, context);
     }
     const removeTracking = trackReadingPosition();
@@ -410,7 +309,7 @@ export function initMotion() {
       panelEntrance?.revert();
       panelEntrance = undefined;
       removeTracking?.();
-      removeHero?.();
+      removeGuard?.();
       removeTilt?.();
       removeAnchors?.();
       if (smoother && ScrollSmoother.get() === smoother) smoother.kill();

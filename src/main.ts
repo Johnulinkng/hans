@@ -1,6 +1,7 @@
 import '@fontsource/archivo-black/latin-400.css';
 import '@fontsource/ibm-plex-mono/latin-400.css';
 import './styles.css';
+import './hero.css';
 import { animateProcessPanel, initMotion } from './motion';
 
 const tabList = document.querySelector<HTMLElement>('[data-process-tabs]');
