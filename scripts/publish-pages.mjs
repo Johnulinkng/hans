@@ -45,7 +45,8 @@ async function publish() {
     }
 
     for (const item of await readdir(checkout)) {
-      if (item !== '.git') await rm(join(checkout, item), { recursive: true, force: true });
+      // Published previews are managed separately from the production build.
+      if (item !== '.git' && item !== 'preview') await rm(join(checkout, item), { recursive: true, force: true });
     }
     await cp(join(project, 'dist'), checkout, { recursive: true });
     await writeFile(join(checkout, '.nojekyll'), '');
